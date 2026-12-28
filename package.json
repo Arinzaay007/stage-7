@@ -1,0 +1,15 @@
+{
+  "name": "stage7",
+  "version": "1.0.0",
+  "private": true,
+  "description": "STAGE 7 — the producer who knows your channel better than you do. A personal agent swarm for content creators, built for Fly.io Hack-mas 2026.",
+  "type": "module",
+  "engines": {
+    "node": ">=20.10"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "license": "MIT"
+}

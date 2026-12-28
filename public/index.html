@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>STAGE 7 — the producer who knows your channel better than you do</title>
+  <meta name="description" content="STAGE 7: a personal agent swarm for content creators, running on a Fly.io Sprite. Research, verdict, production pack, grade — the producer you never had." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙️</text></svg>" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="onair-bar">
+    <div class="onair-sign" aria-hidden="true">ON&nbsp;AIR</div>
+    <div class="onair-brand">
+      <span class="brand-name">STAGE 7</span>
+      <span class="brand-sub">the producer who knows your channel better than you do</span>
+    </div>
+    <div class="onair-meta" id="run-meta">studio · Fly.io Sprite</div>
+  </header>
+
+  <main>
+    <!-- ============================ HERO ============================ -->
+    <section class="hero">
+      <div class="hero-text">
+        <p class="kicker">Fly.io Hack-mas 2026 · a personal agent swarm on a Sprite</p>
+        <h1>The producer who knows your channel<br />better than you do.</h1>
+        <p class="hero-why" id="builder-why">
+          I run faceless channels alone — researching topics, writing scripts, picking titles and
+          guessing what will perform, every few days, by myself. STAGE 7 is the producer I never
+          had: a swarm that remembers everything my channel made, what viewers asked for, and what
+          actually performed, then stamps the next move with proof.
+        </p>
+        <div class="hero-actions">
+          <button id="btn-preset" class="btn btn-primary btn-lg">▶ Judges, start here — “What's my next video?”</button>
+          <button id="btn-live" class="btn btn-ghost btn-lg">Switch to Live mode</button>
+        </div>
+        <div class="connector-badges" id="connector-badges" aria-label="Connector status"></div>
+        <p class="preset-note" id="preset-note">
+          Demo preset uses clearly-labelled fictional seed data. No login, no keys.
+        </p>
+      </div>
+      <div class="hero-sweater" aria-hidden="true">
+        <!-- The producer, in his gloriously ugly Hack-mas sweater. -->
+        <svg viewBox="0 0 320 380" width="100%" height="100%" role="img" aria-label="The producer in an ugly sweater">
+          <defs>
+            <pattern id="sweaterPattern" width="34" height="34" patternUnits="userSpaceOnUse" patternTransform="rotate(24)">
+              <rect width="34" height="34" fill="#b3401f" />
+              <path d="M0 17 L34 17 M0 0 L0 34 M17 0 L17 34" stroke="#f5e3c3" stroke-width="9" />
+              <circle cx="17" cy="17" r="5" fill="#2e7d32" />
+              <path d="M0 8.5 L8.5 0 M25.5 25.5 L34 34 M25.5 8.5 L34 0 M0 25.5 L8.5 34" stroke="#f5e3c3" stroke-width="6" />
+            </pattern>
+          </defs>
+          <ellipse cx="160" cy="360" rx="120" ry="16" fill="rgba(0,0,0,.35)" />
+          <!-- sweater body -->
+          <path d="M88 190 L120 120 Q160 108 200 120 L232 190 Q232 260 160 300 Q88 260 88 190 Z" fill="url(#sweaterPattern)" stroke="#7a2c12" stroke-width="3" />
+          <!-- collar -->
+          <path d="M120 120 Q160 140 200 120 L196 108 Q160 124 124 108 Z" fill="#8a3416" stroke="#7a2c12" stroke-width="2" />
+          <!-- head -->
+          <circle cx="160" cy="86" r="44" fill="#e8b98c" stroke="#c98a5f" stroke-width="2" />
+          <!-- headphones -->
+          <path d="M118 62 Q160 34 202 62" fill="none" stroke="#d8a13c" stroke-width="7" stroke-linecap="round" />
+          <rect x="110" y="58" width="14" height="22" rx="6" fill="#d8a13c" />
+          <rect x="196" y="58" width="14" height="22" rx="6" fill="#d8a13c" />
+          <!-- eyes + mic -->
+          <circle cx="146" cy="88" r="4" fill="#3a2415" />
+          <circle cx="174" cy="88" r="4" fill="#3a2415" />
+          <path d="M160 104 L160 132" stroke="#3a2415" stroke-width="4" stroke-linecap="round" />
+          <circle cx="160" cy="140" r="9" fill="#555" />
+          <rect x="156" y="149" width="8" height="22" rx="4" fill="#555" />
+          <!-- ugly-sweater badges -->
+          <circle cx="112" cy="220" r="14" fill="#2e7d32" stroke="#f5e3c3" stroke-width="3" />
+          <circle cx="208" cy="250" r="14" fill="#2e7d32" stroke="#f5e3c3" stroke-width="3" />
+          <path d="M150 240 l6 12 l14 2 l-11 9 l3 14 l-12 -8 l-12 8 l3 -14 l-11 -9 l14 -2 z" fill="#f5e3c3" stroke="#b3401f" stroke-width="2" />
+        </svg>
+        <p class="sweater-caption">the producer, in the sweater he'd worn to a Hack-mas party</p>
+      </div>
+    </section>
+
+    <!-- ============================ STUDIO ============================ -->
+    <section class="studio" id="studio">
+      <div class="panel">
+        <h2>The studio</h2>
+        <div class="mode-tabs" role="tablist">
+          <button class="tab active" data-mode="preset" role="tab" aria-selected="true">Demo preset</button>
+          <button class="tab" data-mode="live" role="tab" aria-selected="false">Live mode</button>
+        </div>
+
+        <div id="preset-panel" class="mode-panel">
+          <p class="muted">
+            One click runs the whole loop on a seeded, clearly-labelled fictional creator archive:
+            past videos with titles and views, comments, and a seeded research digest.
+          </p>
+          <label class="field">
+            <span>Medium</span>
+            <select id="preset-medium">
+              <option value="video">Video</option>
+              <option value="podcast">Podcast</option>
+              <option value="music">Music</option>
+              <option value="tv">TV</option>
+            </select>
+          </label>
+          <button id="btn-run-preset" class="btn btn-primary btn-lg">▶ “What's my next video?” — run the swarm</button>
+        </div>
+
+        <div id="live-panel" class="mode-panel hidden">
+          <p class="muted">
+            Live mode only knows what you give it: a niche, past titles with performance numbers,
+            and viewer comments. Paste text or upload a <code>.txt</code> / <code>.csv</code> file.
+          </p>
+          <label class="field">
+            <span>Medium</span>
+            <select id="live-medium">
+              <option value="video">Video</option>
+              <option value="podcast">Podcast</option>
+              <option value="music">Music</option>
+              <option value="tv">TV</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Your niche</span>
+            <input id="live-niche" type="text" placeholder="e.g. faceless finance automation" />
+          </label>
+          <label class="field">
+            <span>Past titles with performance + comments (paste, or upload .txt/.csv)</span>
+            <textarea id="live-input" rows="7" placeholder="niche: faceless finance automation&#10;comment: please do a budget breakdown step by step&#10;I Automated My Whole Budget in a Weekend — 312,000 views&#10;5 Spreadsheet Shortcuts That Save Me an Hour a Day — 289000"></textarea>
+          </label>
+          <div class="row-actions">
+            <input id="live-file" type="file" accept=".txt,.csv,text/plain,text/csv" />
+            <button id="btn-run-live" class="btn btn-primary btn-lg">▶ Run the swarm on my input</button>
+          </div>
+          <div id="parsed-preview" class="parsed-preview"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================ OUTPUT ============================ -->
+    <section class="output" id="output" hidden>
+      <div class="panel">
+        <h2>Swarm control room</h2>
+        <p class="muted">Every agent writes a trace to shared memory as it works — connector, route, and an honest label for live vs fallback.</p>
+        <div id="traces" class="traces"></div>
+      </div>
+
+      <div class="panel stamp-panel">
+        <div id="stamp-wrap"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Proof card</h2>
+        <div id="proof-card"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Production pack</h2>
+        <div id="production-pack"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Grader — prediction vs reality</h2>
+        <div id="grader-card"></div>
+        <div id="grade-form" class="grade-form"></div>
+      </div>
+
+      <div class="panel">
+        <h2>Save the pack</h2>
+        <div id="export-panel" class="muted"></div>
+      </div>
+    </section>
+
+    <!-- ============================ SCORECARD ============================ -->
+    <section class="panel" id="scorecard-section">
+      <h2>Scorecard</h2>
+      <p class="muted" id="scorecard-memory-note">Memory lives on the Sprite's disk — the producer learns across restarts.</p>
+      <div id="scorecard"></div>
+    </section>
+
+    <!-- ============================ STORY ============================ -->
+    <section class="panel story">
+      <h2>Why this needs a Sprite</h2>
+      <table class="doc-table">
+        <thead><tr><th>Sprite feature</th><th>What it does for the producer</th></tr></thead>
+        <tbody>
+          <tr><td>Persistence</td><td>Channel memory that compounds — the scorecard, lessons and traces live on disk, so the producer gets smarter with every upload and survives restarts.</td></tr>
+          <tr><td>Connectors</td><td>Keys stay off the machine. The Sprite discovers gateway URLs at runtime and never sends an Authorization header — the gateway attaches the key.</td></tr>
+          <tr><td>Isolation</td><td>Unreleased work is sealed: scripts, masters and private archives never leave the hardware-isolated machine except through the connector gateways you allow.</td></tr>
+        </tbody>
+      </table>
+
+      <h2>Connectors — where the judges see each one work</h2>
+      <table class="doc-table">
+        <thead><tr><th>Connector</th><th>Job in the swarm</th><th>Where you see it</th></tr></thead>
+        <tbody>
+          <tr><td>Tavily</td><td>Researcher: live niche research, every claim quoted with a source link</td><td>Research quotes on the proof card; Researcher trace</td></tr>
+          <tr><td>Pinecone</td><td>Archivist + shared swarm memory: hybrid archive search, traces, embeddings</td><td>Archive matches on the proof card; Archivist trace</td></tr>
+          <tr><td>Box</td><td>Creator files: read archives, write packs and proof cards back</td><td>Save-the-pack panel and exports</td></tr>
+          <tr><td>Deepgram</td><td>Voice in the loop: read verdicts aloud, transcribe creator audio</td><td>Voice controls on the grader card</td></tr>
+        </tbody>
+      </table>
+      <p class="muted">
+        Every trace is labelled <span class="badge badge-live">live</span>,
+        <span class="badge badge-fallback">fallback</span>,
+        <span class="badge badge-seed">seed</span> or
+        <span class="badge badge-local">local</span>. Nothing is ever faked: with a connector offline,
+        STAGE 7 says so and uses a labelled local path instead.
+      </p>
+
+      <h2>Honest limits</h2>
+      <ul class="limits">
+        <li>The demo preset's archive, comments and research are <strong>fictional seed data</strong>, clearly labelled everywhere they appear.</li>
+        <li>Live mode only knows what you provide: past titles with your numbers and your comments. No platform APIs are called unless a connector proves otherwise.</li>
+        <li>Performance analysis works on the numbers you give it — it does not read YouTube, Spotify or Nielsen directly.</li>
+        <li>Predictions are scored, not guaranteed. The Grader exists precisely because calls can miss.</li>
+        <li>Quotes must match their sources word-for-word. Break a quote and the Judge flips the stamp to NO VERDICT — it never guesses.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p>STAGE 7 — built for <a href="https://fly.io/hackmas/" rel="noopener">Fly.io Hack-mas 2026</a> by a solo faceless-channel builder who needed a producer. No login. No keys in the Sprite.</p>
+  </footer>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
