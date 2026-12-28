@@ -314,6 +314,20 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+        if (p === '/api/speak' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const text = String(body?.text || '').slice(0, 300);
+      if (!text || !gateways.deepgram?.live || !gateways.deepgram.url) return sendJson(res, 200, { ok: false });
+      const r = await fetch(`${gateways.deepgram.url}/v1/speak?model=aura-2-orion-en`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+      });
+      if (!r.ok) return sendJson(res, 200, { ok: false, status: r.status });
+      const audio = Buffer.from(await r.arrayBuffer());
+      res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length });
+      return res.end(audio);
+    }
     if (p === '/api/voice' && req.method === 'POST') {
       const audio = await readBody(req, 20_000_000);
       if (!gateways.deepgram?.live) {
