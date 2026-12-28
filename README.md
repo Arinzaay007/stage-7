@@ -8,7 +8,7 @@ next video?" and a crew of agents gathers live evidence, searches your archive, 
 your comments, checks your past performance, and a deterministic Judge stamps the call —
 MAKE, KILL, or NO VERDICT — with a proof card every claim on it can be checked against.
 
-**Live demo:** [https://stage7-hackmas.vercel.app](https://stage7-hackmas.vercel.app) — click **"Judges, start here"**, no login, no keys. The static preview runs the identical engine with memory in your browser; the Sprite server version keeps memory on disk and streams traces over SSE.
+**Live demo:** [https://stage-7-canuo.sprites.app](https://stage-7-canuo.sprites.app) — runs on a Fly.io Sprite. Click **"Judges, start here"**, no login, no keys.
 
 ---
 
