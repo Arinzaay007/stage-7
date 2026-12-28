@@ -1,4 +1,4 @@
-// BACKSTAGE studio UI.
+// STAGE 7 studio UI.
 //
 // Same engine everywhere: when the studio is served by the Sprite server,
 // runs stream over SSE and memory lives on disk; in the static preview the
@@ -471,11 +471,11 @@ function renderExport(run) {
       }
     } else {
       // Static preview: honest local download, labelled as such.
-      const text = `BACKSTAGE production pack + proof card\n${run.runId} · ${run.medium} · ${run.verdict}\n\nPACK\n${JSON.stringify(run.pack, null, 2)}\n\nPROOF CARD\n${JSON.stringify(run.proofCard, null, 2)}`;
+      const text = `STAGE 7 production pack + proof card\n${run.runId} · ${run.medium} · ${run.verdict}\n\nPACK\n${JSON.stringify(run.pack, null, 2)}\n\nPROOF CARD\n${JSON.stringify(run.proofCard, null, 2)}`;
       const blob = new Blob([text], { type: 'text/plain' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `backstage-${run.runId}-${run.verdict}.txt`;
+      a.download = `stage7-${run.runId}-${run.verdict}.txt`;
       a.click();
       $('export-result').textContent = 'Box needs the Sprite + connector gateway — saved as a local file export instead.';
     }

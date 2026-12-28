@@ -1,8 +1,8 @@
 {
-  "name": "backstage",
+  "name": "stage7",
   "version": "1.0.0",
   "private": true,
-  "description": "BACKSTAGE — the producer who knows your channel better than you do. A personal agent swarm for content creators, built for Fly.io Hack-mas 2026.",
+  "description": "STAGE 7 — the producer who knows your channel better than you do. A personal agent swarm for content creators, built for Fly.io Hack-mas 2026.",
   "type": "module",
   "engines": {
     "node": ">=20.10"

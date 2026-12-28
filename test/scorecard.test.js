@@ -12,7 +12,7 @@ import { gradePrediction, summarizeScorecard } from '../public/engine/grader.js'
 import { seedScorecard } from '../public/engine/swarm.js';
 
 test('the scorecard survives a restart via the file store', () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'backstage-test-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stage7-test-'));
   try {
     // First "boot": seed the scorecard and grade a prediction.
     const store1 = createFileStore(dir);

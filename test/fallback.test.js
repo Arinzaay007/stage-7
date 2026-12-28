@@ -74,7 +74,7 @@ test('the Archivist falls back to labelled local similarity over provided titles
 test('a reachable gateway is marked live, and a dead URL falls back with a reason', async () => {
   // A gateway URL pointing at a non-listening port must fail the probe fast
   // and honestly — not hang or pretend to be live.
-  const statuses = await discoverGateways({ BACKSTAGE_TAVILY_GATEWAY: 'http://127.0.0.1:9/' }, 800);
+  const statuses = await discoverGateways({ STAGE7_TAVILY_GATEWAY: 'http://127.0.0.1:9/' }, 800);
   assert.equal(statuses.tavily.live, false);
   assert.match(statuses.tavily.reason, /unreachable|responded/i);
 });

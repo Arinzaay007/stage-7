@@ -1,4 +1,4 @@
-# BACKSTAGE on a Fly.io Sprite.
+# STAGE 7 on a Fly.io Sprite.
 #
 # The Sprite is load-bearing, not decoration:
 #   - persistence: the volume at /data holds the scorecard, lessons, traces
@@ -11,12 +11,12 @@
 #
 # Deploy:
 #   fly launch --generate-name   # or `fly launch` in this directory
-#   fly volume create backstage-data   # one volume for the /data mount
+#   fly volume create stage7-data   # one volume for the /data mount
 #   fly deploy
 #   # then wire the connector gateways (see README "Connector gateways"):
-#   fly secrets set BACKSTAGE_GATEWAYS='{"tavily":"https://…","pinecone":"https://…","box":"https://…","deepgram":"https://…"}'
+#   fly secrets set STAGE7_GATEWAYS='{"tavily":"https://…","pinecone":"https://…","box":"https://…","deepgram":"https://…"}'
 
-app = "backstage"
+app = "stage7"
 primary_region = "iad"
 
 [build]
@@ -31,5 +31,5 @@ primary_region = "iad"
   path = "/api/health"
 
 [[volumes]]
-  name = "backstage-data"
+  name = "stage7-data"
   mount_point = "/data"

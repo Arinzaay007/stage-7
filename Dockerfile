@@ -1,4 +1,4 @@
-# BACKSTAGE — single-image Sprite. Zero runtime dependencies.
+# STAGE 7 — single-image Sprite. Zero runtime dependencies.
 FROM node:22-alpine
 
 WORKDIR /app

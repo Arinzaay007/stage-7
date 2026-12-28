@@ -7,12 +7,12 @@
 // an honest local path and the UI labels it. Nothing is ever faked.
 //
 // Configuration (all optional):
-//   BACKSTAGE_GATEWAYS               JSON, e.g.
+//   STAGE7_GATEWAYS               JSON, e.g.
 //     {"tavily":"https://gw.example.com","pinecone":"https://gw.example.com",
 //      "box":"https://gw.example.com","deepgram":"https://gw.example.com"}
 //   or individual variables:
-//     BACKSTAGE_TAVILY_GATEWAY / BACKSTAGE_PINECONE_GATEWAY /
-//     BACKSTAGE_BOX_GATEWAY / BACKSTAGE_DEEPGRAM_GATEWAY
+//     STAGE7_TAVILY_GATEWAY / STAGE7_PINECONE_GATEWAY /
+//     STAGE7_BOX_GATEWAY / STAGE7_DEEPGRAM_GATEWAY
 
 const CONNECTOR_NAMES = ['tavily', 'pinecone', 'box', 'deepgram'];
 
@@ -25,19 +25,19 @@ export const CONNECTOR_JOBS = {
 
 function readGatewayUrls(env) {
   const urls = {};
-  if (env?.BACKSTAGE_GATEWAYS) {
+  if (env?.STAGE7_GATEWAYS) {
     try {
-      const parsed = JSON.parse(env.BACKSTAGE_GATEWAYS);
+      const parsed = JSON.parse(env.STAGE7_GATEWAYS);
       for (const name of CONNECTOR_NAMES) if (parsed[name]) urls[name] = parsed[name];
     } catch {
-      // A malformed BACKSTAGE_GATEWAYS simply means "no gateways" — fallbacks kick in.
+      // A malformed STAGE7_GATEWAYS simply means "no gateways" — fallbacks kick in.
     }
   }
   const singles = {
-    tavily: 'BACKSTAGE_TAVILY_GATEWAY',
-    pinecone: 'BACKSTAGE_PINECONE_GATEWAY',
-    box: 'BACKSTAGE_BOX_GATEWAY',
-    deepgram: 'BACKSTAGE_DEEPGRAM_GATEWAY',
+    tavily: 'STAGE7_TAVILY_GATEWAY',
+    pinecone: 'STAGE7_PINECONE_GATEWAY',
+    box: 'STAGE7_BOX_GATEWAY',
+    deepgram: 'STAGE7_DEEPGRAM_GATEWAY',
   };
   for (const [name, varName] of Object.entries(singles)) {
     if (env?.[varName] && !urls[name]) urls[name] = env[varName];

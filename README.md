@@ -1,14 +1,14 @@
-# BACKSTAGE — the producer who knows your channel better than you do.
+# STAGE 7 — the producer who knows your channel better than you do.
 
 A personal agent swarm for content creators — YouTube and video creators, podcasters,
 music artists, and TV channels — built for **[Fly.io Hack-mas 2026](https://fly.io/hackmas/)**.
-BACKSTAGE lives on a Fly.io Sprite and runs the whole loop you keep doing alone:
+STAGE 7 lives on a Fly.io Sprite and runs the whole loop you keep doing alone:
 research → decision → production pack → publish → grade → memory. You ask "what's my
 next video?" and a crew of agents gathers live evidence, searches your archive, reads
 your comments, checks your past performance, and a deterministic Judge stamps the call —
 MAKE, KILL, or NO VERDICT — with a proof card every claim on it can be checked against.
 
-**Live demo:** [https://backstage-hackmas.vercel.app](https://backstage-hackmas.vercel.app) — click **"Judges, start here"**, no login, no keys. The static preview runs the identical engine with memory in your browser; the Sprite server version keeps memory on disk and streams traces over SSE.
+**Live demo:** [https://stage7-hackmas.vercel.app](https://stage7-hackmas.vercel.app) — click **"Judges, start here"**, no login, no keys. The static preview runs the identical engine with memory in your browser; the Sprite server version keeps memory on disk and streams traces over SSE.
 
 ---
 
@@ -17,12 +17,12 @@ MAKE, KILL, or NO VERDICT — with a proof card every claim on it can be checked
 Content creators of every kind: video channels (faceless ones included), podcasters,
 music artists, and TV shows. Their shared pain is the same: research takes hours, ideas
 are guesses, production is scattered across tools, and the performance lessons get
-forgotten after every upload. BACKSTAGE closes that loop. One producer, every medium.
+forgotten after every upload. STAGE 7 closes that loop. One producer, every medium.
 
 ## Why I built it (the builder's why)
 
 I run faceless YouTube channels myself — researching topics, writing scripts, picking
-titles and thumbnails, and guessing what will perform, alone, every few days. BACKSTAGE
+titles and thumbnails, and guessing what will perform, alone, every few days. STAGE 7
 is the producer I never had: a swarm that remembers everything my channels made, what
 viewers asked for, and what actually performed, then stamps the next move with proof.
 The judges' prize is a personal agent, not enterprise SaaS — this is mine.
@@ -51,7 +51,7 @@ fire.
 
 ## Why this needs a Sprite
 
-| Sprite feature | What it does for BACKSTAGE |
+| Sprite feature | What it does for STAGE 7 |
 | --- | --- |
 | **Persistence** | Channel memory that compounds. The scorecard, lessons, traces and exports live on disk (a Fly volume at `/data`), so the producer survives restarts and gets smarter with every upload. |
 | **Connectors** | Keys stay off the machine. The Sprite discovers gateway URLs at runtime and **never sends an Authorization header** — the gateway attaches the key. Demo runs need no keys at all. |
@@ -68,7 +68,7 @@ fire.
 
 Connectors are modular — each one is a small gateway client behind the same interface, so
 a new Hack-mas partner drops in without touching the swarm. When a connector is offline,
-BACKSTAGE falls back honestly and **labels it**: `fallback` (labelled local path),
+STAGE 7 falls back honestly and **labels it**: `fallback` (labelled local path),
 `seed` (the demo's fictional data — never presented as live), `local` (deterministic
 computation), or `live` (the gateway answered). It never fakes a call, a score, a quote,
 or a performance number.
@@ -122,9 +122,9 @@ Open the page, click **"Judges, start here"**, and watch the crew fire.
 
 ```bash
 fly launch --generate-name
-fly volume create backstage-data   # the /data mount holds channel memory
+fly volume create stage7-data   # the /data mount holds channel memory
 fly deploy
-fly secrets set BACKSTAGE_GATEWAYS='{"tavily":"https://…","pinecone":"https://…","box":"https://…","deepgram":"https://…"}'
+fly secrets set STAGE7_GATEWAYS='{"tavily":"https://…","pinecone":"https://…","box":"https://…","deepgram":"https://…"}'
 ```
 
 Gateway configuration (env names, JSON form) is documented in `.env.example`. The Sprite
@@ -150,7 +150,7 @@ your channel better than you do.*
 - Predictions are scored, not guaranteed — the Grader exists precisely because calls
   can miss.
 - Without a Tavily gateway, research claims carry no source and are dropped from scoring
-  (research strength = 0). BACKSTAGE will tell you that instead of inventing a source.
+  (research strength = 0). STAGE 7 will tell you that instead of inventing a source.
 - Quotes must match their sources word-for-word; a broken quote forces NO VERDICT.
 
 ## Engineering

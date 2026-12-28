@@ -1,4 +1,4 @@
-// BACKSTAGE server — runs on a Fly.io Sprite.
+// STAGE 7 server — runs on a Fly.io Sprite.
 //
 // Serves the studio UI, runs the swarm engine, streams agent traces live over
 // SSE, persists memory (traces, runs, scorecard, lessons, exports) to disk,
@@ -170,7 +170,7 @@ async function handleExport(payload) {
   }
 
   const lines = [
-    `BACKSTAGE PRODUCTION PACK + PROOF CARD`,
+    `STAGE 7 PRODUCTION PACK + PROOF CARD`,
     `Run: ${run.runId} · Medium: ${run.medium} · ${run.createdAt}`,
     `Verdict: ${run.verdict} for "${run.winner.title}" (${run.scores.total}/100)`,
     '',
@@ -185,7 +185,7 @@ async function handleExport(payload) {
 
   if (gateways.box?.live) {
     const res = await callGateway(gateways.box, '/box/files/upload', {
-      body: { path: `backstage/${run.runId}-${run.verdict}.txt`, content },
+      body: { path: `stage7/${run.runId}-${run.verdict}.txt`, content },
     });
     if (res.ok) {
       return { ok: true, status: 'box', label: 'Saved to Box (connector live)', path: res.data?.fileId || null };
@@ -351,7 +351,7 @@ const server = http.createServer(async (req, res) => {
 
 server.listen(PORT, HOST, () => {
   const live = Object.entries(gateways).filter(([, v]) => v.live).map(([k]) => k);
-  console.log(`BACKSTAGE studio listening on http://${HOST}:${PORT}`);
+  console.log(`STAGE 7 studio listening on http://${HOST}:${PORT}`);
   console.log(`Memory: ${store.kind} at ${DATA_DIR}`);
   console.log(`Connectors live: ${live.length ? live.join(', ') : 'none — running on honest fallbacks'}`);
 });

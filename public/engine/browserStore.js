@@ -4,9 +4,9 @@
 // The UI labels this honestly: memory in this preview lives in your browser.
 
 const KEYS = {
-  traces: 'backstage.traces',
-  runs: 'backstage.runs',
-  scorecard: 'backstage.scorecard',
+  traces: 'stage7.traces',
+  runs: 'stage7.runs',
+  scorecard: 'stage7.scorecard',
 };
 
 function read(key, fallback) {
