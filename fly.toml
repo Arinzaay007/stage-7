@@ -1,0 +1,35 @@
+# BACKSTAGE on a Fly.io Sprite.
+#
+# The Sprite is load-bearing, not decoration:
+#   - persistence: the volume at /data holds the scorecard, lessons, traces
+#     and exports, so channel memory survives restarts and compounds.
+#   - connectors: gateway URLs are configured as app secrets/env below.
+#     The Sprite never sees a key — it only calls the gateways, and the
+#     gateways attach credentials.
+#   - isolation: unreleased scripts, masters and archives stay on the
+#     hardware-isolated machine.
+#
+# Deploy:
+#   fly launch --generate-name   # or `fly launch` in this directory
+#   fly volume create backstage-data   # one volume for the /data mount
+#   fly deploy
+#   # then wire the connector gateways (see README "Connector gateways"):
+#   fly secrets set BACKSTAGE_GATEWAYS='{"tavily":"https://…","pinecone":"https://…","box":"https://…","deepgram":"https://…"}'
+
+app = "backstage"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[processes]
+  app = "node server.js"
+
+[http_checks]
+  interval = 30s
+  timeout = 5s
+  path = "/api/health"
+
+[[volumes]]
+  name = "backstage-data"
+  mount_point = "/data"
