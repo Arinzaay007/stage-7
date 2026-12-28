@@ -8,7 +8,7 @@ next video?" and a crew of agents gathers live evidence, searches your archive, 
 your comments, checks your past performance, and a deterministic Judge stamps the call —
 MAKE, KILL, or NO VERDICT — with a proof card every claim on it can be checked against.
 
-**Live demo:** _(demo link — deploy instructions below; the preset runs with no login and no keys)_
+**Live demo:** [https://backstage-hackmas.vercel.app](https://backstage-hackmas.vercel.app) — click **"Judges, start here"**, no login, no keys. The static preview runs the identical engine with memory in your browser; the Sprite server version keeps memory on disk and streams traces over SSE.
 
 ---
 
