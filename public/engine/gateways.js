@@ -72,8 +72,8 @@ export async function discoverGateways(env = {}, probeTimeoutMs = 1500) {
         clearTimeout(timer);
         statuses[name] = {
           url,
-          live: res.ok,
-          reason: res.ok ? 'gateway reachable' : `gateway responded with HTTP ${res.status}`,
+          live: res.status < 500,
+          reason: res.status < 500 ? 'gateway reachable' : `gateway responded with HTTP ${res.status}`,
         };
       } catch (err) {
         statuses[name] = { url, live: false, reason: `gateway unreachable: ${err.message}` };
