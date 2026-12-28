@@ -503,7 +503,20 @@ function renderScorecard() {
     ${sc.lessons?.length ? `<h4 style="color:var(--amber);margin-top:14px">Lessons in memory</h4><ul class="limits">${sc.lessons.slice(-5).reverse().map((l) => `<li>${escapeHtml(l.lesson)}</li>`).join('')}</ul>` : ''}`;
 }
 
-function speakAloud(text) {
+async function speakAloud(text) {
+  try {
+    const res = await fetch('/api/speak', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text }),
+    });
+    const type = res.headers.get('content-type') || '';
+    if (res.ok && type.includes('audio')) {
+      const url = URL.createObjectURL(await res.blob());
+      await new Audio(url).play();
+      return;
+    }
+  } catch { /* fall through to the browser voice */ }
   try {
     if (!('speechSynthesis' in window)) return;
     const u = new SpeechSynthesisUtterance(text);
