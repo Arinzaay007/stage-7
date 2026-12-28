@@ -184,11 +184,32 @@ async function handleExport(payload) {
   const content = lines.join('\n');
 
   if (gateways.box?.live) {
-    const res = await callGateway(gateways.box, '/box/files/upload', {
-      body: { path: `stage7/${run.runId}-${run.verdict}.txt`, content },
-    });
-    if (res.ok) {
-      return { ok: true, status: 'box', label: 'Saved to Box (connector live)', path: res.data?.fileId || null };
+    try {
+      const form = new FormData();
+      form.append(
+        'attributes',
+        JSON.stringify({
+          name: 'stage7-' + run.runId + '-' + run.verdict + '.txt',
+          parent: { id: '0' },
+        }),
+      );
+      form.append('file', new Blob([content], { type: 'text/plain' }));
+      const res = await fetch(gateways.box.url + '/upload/files/content', {
+        method: 'POST',
+        body: form,
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.entries?.[0]?.id) {
+        return {
+          ok: true,
+          status: 'box',
+          label: 'Saved to Box (connector live)',
+          path: data.entries[0].name,
+          fileId: data.entries[0].id,
+        };
+      }
+    } catch {
+      // fall through to the local export below
     }
   }
 

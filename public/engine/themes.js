@@ -53,11 +53,52 @@ export function buildThemes(comments, now = new Date()) {
     }
   }
 
+  const stopwords = new Set(['about','after','again','also','been','before','being','could','does','doing','done','each','from','have','having','here','into','just','like','make','many','more','most','much','need','only','other','over','please','really','same','should','some','such','than','that','their','them','then','there','these','they','this','those','through','very','want','what','when','where','which','while','will','with','would','your','yours','video','videos','channel','content','made','help','thanks','thank','great','good','love','watch','watching']);
+  const wordComments = new Map();
+  for (const c of comments || []) {
+    const text = String(c.text || '');
+    const seen = new Set(text.toLowerCase().match(/[a-z][a-z'-]*/g) || []);
+    for (const raw of seen) {
+      const word = raw.replace(/^'+|'+$/g, '');
+      if (word.length < 4 || stopwords.has(word)) continue;
+      if (Object.values(THEME_KEYWORDS).some((marks) => marks.includes(word))) continue;
+      if (!wordComments.has(word)) wordComments.set(word, { word, comments: [] });
+      wordComments.get(word).comments.push(text);
+    }
+  }
+  const repeated = [...wordComments.values()]
+    .filter((d) => d.comments.length >= 2)
+    .sort((a, b) => b.comments.length - a.comments.length || a.word.localeCompare(b.word));
+  for (const d of repeated) {
+    if (!buckets.has(d.word)) {
+      buckets.set(d.word, {
+        theme: d.word,
+        label: 'Audience keeps asking: ' + d.word,
+        count: d.comments.length,
+        comments: d.comments,
+        latestDaysAgo: 0,
+        keywords: [d.word],
+      });
+    }
+  }
+  if (!buckets.size) {
+    for (const d of [...wordComments.values()].slice(0, 3)) {
+      buckets.set(d.word, {
+        theme: d.word,
+        label: 'Audience asked: ' + d.word,
+        count: 1,
+        comments: d.comments.slice(0, 1),
+        latestDaysAgo: 0,
+        keywords: [d.word],
+      });
+    }
+  }
+
   const themes = [...buckets.values()]
     .map((b) => ({
       theme: b.theme,
       label: b.label,
-      keywords: THEME_KEYWORDS[b.theme],
+      keywords: b.keywords || THEME_KEYWORDS[b.theme] || [b.theme],
       count: b.count,
       latestDaysAgo: b.latestDaysAgo === Infinity ? null : b.latestDaysAgo,
       examples: b.comments.slice(0, 3),

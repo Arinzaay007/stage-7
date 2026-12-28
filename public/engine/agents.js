@@ -50,7 +50,7 @@ export async function researcherAgent({ runId, gateways, ctx, onTrace, delayMs =
   await wait(delayMs);
   const gw = gateways.tavily;
   if (gw?.live) {
-    const res = await callGateway(gw, '/tavily/search', {
+    const res = await callGateway(gw, '/search', {
       body: { query: `${ctx.niche} trends and what viewers want`, max_results: 5 },
     });
     if (res.ok) {
@@ -64,7 +64,7 @@ export async function researcherAgent({ runId, gateways, ctx, onTrace, delayMs =
       })).filter((c) => c.sourceUrl);
       onTrace(makeTrace(runId, 'Researcher', job, {
         connector: 'tavily',
-        route: 'POST /tavily/search',
+        route: 'POST /search (Tavily)',
         status: 'live',
         label: 'Tavily gateway answered — live research claims',
         inputsSummary: `query: "${ctx.niche} trends and what viewers want"`,
@@ -132,12 +132,56 @@ export async function archivistAgent({ runId, gateways, ctx, onTrace, delayMs = 
   await wait(delayMs);
   const gw = gateways.pinecone;
   if (gw?.live) {
-    const res = await callGateway(gw, '/pinecone/search', {
-      body: { index: ctx.pineconeIndex || 'creator-archive', query: ctx.queryTitle, topK: 5, hybrid: true },
+    const index = 'creator-archive';
+    const headers = { 'X-Pinecone-API-Version': '2025-04' };
+    const past = (ctx.creator?.videos || ctx.videos || []).slice(0, 20);
+    const passage = await callGateway(gw, '/embed', {
+      method: 'POST',
+      headers,
+      body: {
+        model: 'multilingual-e5-large',
+        parameters: { input_type: 'passage' },
+        inputs: past.map((v) => ({ text: v.title + ' (' + (v.views || 0) + ' views)' })),
+      },
     });
+    const passageVectors = passage.data?.data || passage.data?.embeddings || [];
+    if (passage.ok && passageVectors.length) {
+      await callGateway(gw, '/indexes/creator-archive/vectors/upsert', {
+        method: 'POST',
+        headers,
+        body: {
+          namespace: 'default',
+          vectors: past
+            .map((v, i) => ({
+              id: 'title-' + v.title.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+              values: passageVectors[i]?.values || passageVectors[i]?.embedding,
+              metadata: { title: v.title, views: v.views || 0, type: 'video' },
+            }))
+            .filter((v) => v.values),
+        },
+      });
+    }
+    const queryEmbed = await callGateway(gw, '/embed', {
+      method: 'POST',
+      headers,
+      body: {
+        model: 'multilingual-e5-large',
+        parameters: { input_type: 'query' },
+        inputs: [{ text: ctx.queryTitle }],
+      },
+    });
+    const queryVectors = queryEmbed.data?.data || queryEmbed.data?.embeddings || [];
+    const vector = queryVectors[0]?.values || queryVectors[0]?.embedding;
+    const res = vector
+      ? await callGateway(gw, '/indexes/creator-archive/query', {
+          method: 'POST',
+          headers,
+          body: { vector, topK: 5, namespace: 'default', includeMetadata: true },
+        })
+      : { ok: false };
     if (res.ok) {
       const matches = (res.data?.matches || []).map((m) => ({
-        title: m.metadata?.title || m.id,
+        title: m.metadata?.title || m.metadata?.text || m.id,
         type: m.metadata?.type || 'archive',
         views: m.metadata?.views ?? null,
         date: m.metadata?.date || null,
@@ -146,9 +190,9 @@ export async function archivistAgent({ runId, gateways, ctx, onTrace, delayMs = 
       }));
       onTrace(makeTrace(runId, 'Archivist', job, {
         connector: 'pinecone',
-        route: 'POST /pinecone/search (hybrid)',
+        route: 'POST /embed + POST /indexes/creator-archive/query',
         status: 'live',
-        label: 'Pinecone gateway answered — hybrid archive search',
+        label: 'Pinecone live — archive embedded, upserted, searched by meaning',
         inputsSummary: `query: "${ctx.queryTitle}", index: ${ctx.pineconeIndex || 'creator-archive'}`,
         resultSummary: `${matches.length} match(es) from Pinecone`,
       }));
@@ -181,22 +225,21 @@ export async function archivistAgent({ runId, gateways, ctx, onTrace, delayMs = 
 
 /**
  * Audience — demand themes from comments: theme, count, verbatim examples.
- * Pure local computation; the comments themselves may come from Box when
- * that connector is live (noted in the trace).
+ * Pure local computation over the provided comments.
  */
 export async function audienceAgent({ runId, gateways, ctx, onTrace, delayMs = 140 }) {
   await wait(delayMs);
-  const source = gateways.box?.live ? 'Box comments (live) + local clustering' : 'provided comments + local clustering';
+  const source = 'provided comments + local clustering';
   const themes = buildThemes(ctx.comments, ctx.now);
   onTrace(makeTrace(runId, 'Audience', jobOf('demand themes from comments'), {
-    connector: gateways.box?.live ? 'box' : 'local',
-    route: gateways.box?.live ? 'POST /box/files/search + local:theme-clustering' : 'local:theme-clustering',
-    status: gateways.box?.live ? 'live' : 'local',
-    label: gateways.box?.live ? 'Comments read from Box, clustered locally' : 'Comment themes clustered locally from provided comments',
+    connector: 'local',
+    route: 'local:theme-clustering',
+    status: 'local',
+    label: 'Comment themes clustered locally from provided comments',
     inputsSummary: `${ctx.comments.length} comment(s)`,
     resultSummary: `${themes.length} demand theme(s): ${themes.map((t) => `${t.label} (${t.count})`).join(', ') || 'none found'}`,
   }));
-  return { themes, status: gateways.box?.live ? 'live' : 'local' };
+  return { themes, status: 'local' };
 }
 
 function jobOf(text) {

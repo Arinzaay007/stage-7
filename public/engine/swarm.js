@@ -35,16 +35,16 @@ export function generateCandidates({ themes, creator, niche }) {
   const word = (theme) => THEME_DISPLAY[theme] || titleCase(keywordList(theme).slice(0, 2)) || 'Process';
 
   const templates = [
-    (w) => `I Automated My Whole ${w} Setup in 7 Days — Here's the Exact Process`,
-    (w) => `The Lazy ${w} Method: 20 Minutes a Month`,
-    () => `${nicheWords} Explained: The Complete Step-by-Step Guide`,
+    (w) => `Why ${w} Still Matters: The Untold Story`,
+    (w) => `${w}: How It Really Happened`,
+    () => `${nicheWords} Explained: The Complete Story`,
   ];
 
   if (themes.length >= 1) out.push(templates[0](word(themes[0].theme)));
   if (themes.length >= 2) out.push(templates[1](word(themes[1].theme)));
   if (themes.length >= 3) out.push(templates[2]());
   if (out.length === 0) {
-    out.push(templates[2](), templates[1]('Process'), templates[0]('Setup'));
+    out.push(templates[2](), templates[1](nicheWords), templates[0](nicheWords));
   }
 
   // One archive-faithful candidate: reuse the creator's best topic, phrased
@@ -108,7 +108,23 @@ export async function runSwarm({ request, gateways, store, onTrace = () => {}, d
     creator = {
       name: request.creatorName || 'Your channel',
       channel: request.niche || 'your niche',
-      topics: [...new Set(videos.map((v) => v.topic).filter(Boolean))],
+      topics: (() => {
+        const explicit = [...new Set(videos.map((v) => v.topic).filter(Boolean))];
+        if (explicit.length) return explicit;
+        const counts = new Map();
+        const words = [
+          ...videos.flatMap((v) => keywordList(v.title || '')),
+          ...keywordList(request.niche || ''),
+        ];
+        for (const word of words) {
+          const key = String(word).toLowerCase();
+          if (key.length >= 3) counts.set(key, (counts.get(key) || 0) + 1);
+        }
+        return [...counts.entries()]
+          .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+          .slice(0, 8)
+          .map(([word]) => word);
+      })(),
       videos,
       comments,
     };
