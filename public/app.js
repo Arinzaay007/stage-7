@@ -106,7 +106,11 @@ function wireUp() {
     $('translator').scrollIntoView({ behavior: 'smooth' });
   });
 
-  document.querySelectorAll('.tab').forEach((tab) => {
+  // Studio tabs carry data-mode; translator mode tabs carry data-tmode and
+  // are wired separately in wireTranslator() — binding both to switchMode()
+  // would call switchMode(undefined) on the translator tabs and hide the
+  // live panel instead of showing it.
+  document.querySelectorAll('[data-mode]').forEach((tab) => {
     tab.addEventListener('click', () => switchMode(tab.dataset.mode));
   });
 
