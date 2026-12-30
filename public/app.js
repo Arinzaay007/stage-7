@@ -192,7 +192,7 @@ function setTranslatorStatus(html, kind = '') {
   el.className = 'parsed-preview' + (kind === 'err' ? ' err' : kind === 'warn' ? ' warn' : '');
 }
 
-async function recordForTranslator() {
+async function recordForTranslator() { if ($('btn-translator-record')?.textContent.includes('Stop recording')) return;
   if (!navigator.mediaDevices?.getUserMedia) {
     setTranslatorStatus('Browser recording is not available in this browser — upload an audio file instead.', 'err');
     return;
@@ -212,9 +212,9 @@ async function recordForTranslator() {
       $('btn-translator-run').disabled = state.translator.selectedLangs.length === 0;
     };
     recorder.start();
-    $('btn-translator-record').disabled = true;
+    $('btn-translator-record').textContent = '⏹ Stop recording';
     setTranslatorStatus('<span class="recording-dot"></span>Recording… click the button again to stop.', 'warn');
-    const stop = () => { recorder.stop(); $('btn-translator-record').disabled = false; };
+    const stop = () => { recorder.stop(); $('btn-translator-record').textContent = '🎙 Record in browser'; $('btn-translator-record').onclick = null; };
     $('btn-translator-record').onclick = stop;
     setTimeout(stop, 60_000); // safety cap
   } catch (err) {
@@ -400,7 +400,7 @@ async function startLiveInterpreting() {
       $('btn-translator-live-start').disabled = false;
       $('btn-translator-live-stop').disabled = true;
     };
-    recorder.start();
+    recorder.start(1000);
     state.live.active = true;
     $('btn-translator-live-start').disabled = true;
     $('btn-translator-live-stop').disabled = false;
@@ -412,11 +412,11 @@ async function startLiveInterpreting() {
     // server, transcribe the chunk, translate each finished sentence, and
     // speak it. The latency label is honest: it is chunked, seconds behind.
     const CHUNK_MS = 4000;
-    let sinceLastUpload = 0;
+    let sinceLastUpload = 0; let lastTranscript = '';
     const timer = setInterval(async () => {
       if (!state.live.active || !state.live.chunks.length) return;
       const blob = new Blob(state.live.chunks, { type: 'audio/webm' });
-      state.live.chunks = [];
+      // keep accumulated chunks so each upload is a complete recording
       sinceLastUpload += CHUNK_MS;
       try {
         const res = await fetch('/api/transcribe-chunk', { method: 'POST', body: blob });
@@ -425,14 +425,14 @@ async function startLiveInterpreting() {
           setTranslatorStatus(`<span class="recording-dot"></span>Live: ${escapeHtml(data.label || 'chunk transcription failed')}`, 'err');
           return;
         }
-        // Append the chunk transcript to the live transcript.
+        const fullTranscript = (data.transcript || '').trim(); const newTranscript = fullTranscript.startsWith(lastTranscript) ? fullTranscript.slice(lastTranscript.length).trim() : fullTranscript; if (!newTranscript) return; lastTranscript = fullTranscript; // Append only the new transcript suffix to the live transcript.
         const chunkEl = $('translator-live-transcript');
         const ts = formatTs(Math.round(sinceLastUpload / 1000));
-        chunkEl.insertAdjacentHTML('beforeend', `<div><span class="ts">${ts}</span>${escapeHtml(data.transcript)}</div>`);
+        chunkEl.insertAdjacentHTML('beforeend', `<div><span class="ts">${ts}</span>${escapeHtml(newTranscript)}</div>`);
         chunkEl.scrollTop = chunkEl.scrollHeight;
 
         // Translate each finished sentence immediately.
-        const sentences = splitSentences(data.transcript);
+        const sentences = splitSentences(newTranscript);
         for (const s of sentences) {
           const tr = await fetch('/api/translate', {
             method: 'POST',
@@ -451,7 +451,7 @@ async function startLiveInterpreting() {
       } catch (err) {
         setTranslatorStatus(`Live chunk failed: ${escapeHtml(err.message)}`, 'err');
       }
-    }, 500);
+    }, 4000);
     state.live.timer = timer;
   } catch (err) {
     setTranslatorStatus(`Could not start live interpreting: ${escapeHtml(err.message)}`, 'err');
