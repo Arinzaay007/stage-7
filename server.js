@@ -363,7 +363,7 @@ const server = http.createServer(async (req, res) => {
         });
         return;
       }
-      const res2 = await callGateway(gateways.deepgram, '/deepgram/transcribe', {
+      const res2 = await callGateway(gateways.deepgram, '/v1/listen?model=nova-2&smart_format=true', {
         method: 'POST',
         body: audio,
         raw: true,
@@ -411,7 +411,7 @@ const server = http.createServer(async (req, res) => {
         });
         return;
       }
-      const res2 = await callGateway(gateways.deepgram, '/deepgram/transcribe', {
+      const res2 = await callGateway(gateways.deepgram, '/v1/listen?model=nova-2&smart_format=true', {
         method: 'POST',
         body: audio,
         raw: true,
@@ -601,7 +601,7 @@ const server = http.createServer(async (req, res) => {
         });
         return;
       }
-      const res2 = await callGateway(gateways.deepgram, '/deepgram/transcribe', {
+      const res2 = await callGateway(gateways.deepgram, '/v1/listen?model=nova-2&smart_format=true', {
         method: 'POST',
         body: audio,
         raw: true,
