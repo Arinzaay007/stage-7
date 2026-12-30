@@ -16,10 +16,26 @@ import { buildPack } from './packs.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// Crew stage names — the crew's public identity on the studio wall. The
+// internal agent names stay for the engine and tests; `stage` is the name
+// the control room shows. THE TRANSLATOR leads; the seven-agent producer
+// crew supports underneath.
+export const STAGE_NAMES = {
+  Researcher: 'THE SCOUT',
+  Archivist: 'THE MEMORY',
+  Audience: 'THE CROWD',
+  Analyst: 'THE SCOREKEEPER',
+  Judge: 'THE JUDGE',
+  Producer: 'THE PACK MAKER',
+  Grader: 'THE VOICE',
+  Translator: 'THE TRANSLATOR',
+};
+
 function makeTrace(runId, agent, job, fields) {
   return {
     runId,
     agent,
+    stage: STAGE_NAMES[agent] || agent,
     job,
     timestamp: new Date().toISOString(),
     ...fields,

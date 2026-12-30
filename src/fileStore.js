@@ -15,6 +15,7 @@ export function createFileStore(dir) {
   fs.mkdirSync(runsDir, { recursive: true });
   const scorecardFile = path.join(dir, 'scorecard.json');
   const exportsDir = path.join(dir, 'exports');
+  const episodesFile = path.join(dir, 'episodes.jsonl');
 
   const readJson = (file, fallback) => {
     try {
@@ -69,6 +70,23 @@ export function createFileStore(dir) {
       const file = path.join(exportsDir, filename);
       fs.writeFileSync(file, content);
       return file;
+    },
+
+    // Episode memory: transcripts saved to the archive, used by the archive
+    // search fallback when the Pinecone gateway is offline.
+    saveEpisode(episode) {
+      fs.appendFileSync(episodesFile, `${JSON.stringify(episode)}\n`);
+    },
+
+    getEpisodes() {
+      try {
+        return fs.readFileSync(episodesFile, 'utf8')
+          .split('\n')
+          .filter(Boolean)
+          .map((l) => JSON.parse(l));
+      } catch {
+        return [];
+      }
     },
   };
 }

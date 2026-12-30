@@ -11,6 +11,7 @@ import { parseCreatorInput, parseCreatorCsv } from './engine/parser.js';
 import { gradePrediction, summarizeScorecard, OUTCOME_LABELS } from './engine/grader.js';
 import { createBrowserStore } from './engine/browserStore.js';
 import { formatViews } from './engine/text.js';
+import { TARGET_LANGS, languageBcp47, languageName, splitSentences } from './engine/translate.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -21,6 +22,20 @@ const state = {
   summary: null,
   run: null,
   activeMode: 'preset',
+  // THE TRANSLATOR
+  translator: {
+    audioBlob: null,
+    audioName: null,
+    transcript: null,
+    translations: [],
+    selectedLangs: ['es', 'fr'],
+  },
+  live: {
+    active: false,
+    recorder: null,
+    chunks: [],
+    stream: null,
+  },
 };
 
 let localStore = null;
@@ -87,6 +102,9 @@ function wireUp() {
     switchMode('live');
     $('studio').scrollIntoView({ behavior: 'smooth' });
   });
+  $('btn-translator').addEventListener('click', () => {
+    $('translator').scrollIntoView({ behavior: 'smooth' });
+  });
 
   document.querySelectorAll('.tab').forEach((tab) => {
     tab.addEventListener('click', () => switchMode(tab.dataset.mode));
@@ -104,6 +122,356 @@ function wireUp() {
     if (!$('live-niche').value && parsed.niche) $('live-niche').value = parsed.niche;
     showParsed(text, parsed);
   });
+
+  wireTranslator();
+}
+
+/* ------------------------------------------------------------------ */
+/* THE TRANSLATOR wiring                                               */
+/* ------------------------------------------------------------------ */
+
+function wireTranslator() {
+  // Translator mode tabs.
+  document.querySelectorAll('[data-tmode]').forEach((tab) => {
+    tab.addEventListener('click', () => switchTMode(tab.dataset.tmode));
+  });
+
+  // Language picker.
+  $('translator-langs').innerHTML = TARGET_LANGS.map((code) => `
+    <label class="lang-chip">
+      <input type="checkbox" value="${code}" ${state.translator.selectedLangs.includes(code) ? 'checked' : ''} />
+      ${languageName(code)}
+    </label>`).join('');
+  $('translator-langs').querySelectorAll('input').forEach((cb) => {
+    cb.addEventListener('change', () => {
+      const checked = [...$('translator-langs').querySelectorAll('input:checked')].map((i) => i.value);
+      state.translator.selectedLangs = checked;
+      $('btn-translator-run').disabled = !state.translator.audioBlob || checked.length === 0;
+    });
+  });
+
+  // File upload.
+  $('translator-file').addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    state.translator.audioBlob = file;
+    state.translator.audioName = file.name;
+    setTranslatorStatus(`Loaded “${file.name}” (${(file.size / 1024).toFixed(0)} KB). Press the button to transcribe, translate, and speak.`, 'ok');
+    $('btn-translator-run').disabled = state.translator.selectedLangs.length === 0;
+  });
+
+  // Browser recording.
+  $('btn-translator-record').addEventListener('click', () => recordForTranslator());
+
+  // Run the flow.
+  $('btn-translator-run').addEventListener('click', () => runTranslatorFlow());
+
+  // Box library + archive.
+  $('btn-translator-save-library').addEventListener('click', () => saveTranslatorLibrary());
+  $('btn-translator-save-archive').addEventListener('click', () => saveTranslatorArchive());
+  $('btn-translator-archive-search').addEventListener('click', () => searchTranslatorArchive());
+
+  // Live interpreting.
+  $('btn-translator-live-start').addEventListener('click', () => startLiveInterpreting());
+  $('btn-translator-live-stop').addEventListener('click', () => stopLiveInterpreting());
+}
+
+function switchTMode(mode) {
+  document.querySelectorAll('[data-tmode]').forEach((t) => {
+    const active = t.dataset.tmode === mode;
+    t.classList.toggle('active', active);
+    t.setAttribute('aria-selected', String(active));
+  });
+  $('translator-upload-panel').classList.toggle('hidden', mode !== 'upload');
+  $('translator-live-panel').classList.toggle('hidden', mode !== 'live');
+}
+
+function setTranslatorStatus(html, kind = '') {
+  const el = $('translator-status');
+  el.innerHTML = html;
+  el.className = 'parsed-preview' + (kind === 'err' ? ' err' : kind === 'warn' ? ' warn' : '');
+}
+
+async function recordForTranslator() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    setTranslatorStatus('Browser recording is not available in this browser — upload an audio file instead.', 'err');
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const recorder = new MediaRecorder(stream);
+    const chunks = [];
+    recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    recorder.onstop = () => {
+      stream.getTracks().forEach((t) => t.stop());
+      if (!chunks.length) { setTranslatorStatus('Recording produced no audio.', 'err'); return; }
+      const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+      state.translator.audioBlob = blob;
+      state.translator.audioName = 'browser-recording.webm';
+      setTranslatorStatus(`Recorded “${state.translator.audioName}” (${(blob.size / 1024).toFixed(0)} KB). Press the button to transcribe, translate, and speak.`, 'ok');
+      $('btn-translator-run').disabled = state.translator.selectedLangs.length === 0;
+    };
+    recorder.start();
+    $('btn-translator-record').disabled = true;
+    setTranslatorStatus('<span class="recording-dot"></span>Recording… click the button again to stop.', 'warn');
+    const stop = () => { recorder.stop(); $('btn-translator-record').disabled = false; };
+    $('btn-translator-record').onclick = stop;
+    setTimeout(stop, 60_000); // safety cap
+  } catch (err) {
+    setTranslatorStatus(`Could not access the microphone: ${escapeHtml(err.message)}`, 'err');
+  }
+}
+
+async function runTranslatorFlow() {
+  const { audioBlob, selectedLangs } = state.translator;
+  if (!audioBlob) return;
+  if (state.mode !== 'server') {
+    setTranslatorStatus('THE TRANSLATOR needs the Sprite server (transcribe + translate run there). Open it on the live Sprite.', 'err');
+    return;
+  }
+
+  $('btn-translator-run').disabled = true;
+  setTranslatorStatus('Transcribing through the Deepgram gateway…', 'warn');
+
+  // 1. Transcribe.
+  let transcript;
+  try {
+    const res = await fetch('/api/transcribe', { method: 'POST', body: audioBlob });
+    const data = await res.json();
+    if (!data.ok) {
+      setTranslatorStatus(`<strong>Transcriber:</strong> ${escapeHtml(data.label || 'transcription failed')}`, 'err');
+      $('btn-translator-run').disabled = false;
+      return;
+    }
+    transcript = data;
+    state.translator.transcript = transcript;
+    renderTranslatorTranscript(transcript);
+    setTranslatorStatus(
+      `<strong>Transcriber:</strong> <span class="badge badge-live">live</span> ${transcript.transcript.length} char(s), ${transcript.segments.length} segment(s)`,
+      'ok',
+    );
+  } catch (err) {
+    setTranslatorStatus(`Transcriber request failed: ${escapeHtml(err.message)}`, 'err');
+    $('btn-translator-run').disabled = false;
+    return;
+  }
+
+  // 2. Translate.
+  setTranslatorStatus('Translating into the selected languages…', 'warn');
+  const res = await fetch('/api/translate', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: transcript.transcript, targetLangs: selectedLangs, sourceLang: 'en' }),
+  });
+  const tdata = await res.json();
+  state.translator.translations = tdata.translations || [];
+  renderTranslatorTranslations(tdata);
+  setTranslatorStatus(
+    `<strong>Translator:</strong> ${tdata.source === 'live' ? '<span class="badge badge-live">live</span>' : '<span class="badge badge-fallback">fallback</span>'} ${tdata.label}`,
+    tdata.source === 'live' ? 'ok' : 'warn',
+  );
+
+  $('btn-translator-run').disabled = false;
+}
+
+function renderTranslatorTranscript(t) {
+  const el = $('translator-transcript');
+  if (!t.transcript) {
+    el.innerHTML = '<span class="empty">No transcript.</span>';
+    return;
+  }
+  const segments = (t.segments || []).map((s) => `<div><span class="ts">${formatTs(s.start)}</span>${escapeHtml(s.text)}</div>`).join('');
+  el.innerHTML = segments || `<div>${escapeHtml(t.transcript)}</div>`;
+}
+
+function formatTs(sec) {
+  const s = Math.max(0, Math.round(sec || 0));
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+}
+
+function renderTranslatorTranslations(data) {
+  const el = $('translator-translations');
+  const cards = (data.translations || []).map((t) => `
+    <div class="translation-card">
+      <div class="tc-head">
+        <span class="tc-lang">${languageName(t.lang)} (${t.lang})</span>
+        ${t.ok ? '<span class="badge badge-live">live</span>' : '<span class="badge badge-fallback">fallback</span>'}
+        <button class="btn btn-ghost" data-speak="${t.lang}">🔊 Speak</button>
+      </div>
+      <div class="tc-text">${t.ok ? escapeHtml(t.text) : '<span class="muted">No translation — ' + escapeHtml(t.label || 'unavailable') + '</span>'}</div>
+    </div>`).join('');
+  el.innerHTML = cards || '<p class="muted">No translations yet.</p>';
+  el.querySelectorAll('[data-speak]').forEach((btn) => {
+    btn.addEventListener('click', () => speakTranslation(btn.dataset.speak));
+  });
+}
+
+function speakTranslation(lang) {
+  const t = state.translator.translations.find((x) => x.lang === lang);
+  if (!t || !t.ok || !t.text) return;
+  // Browser speech with the correct language — always available, no gateway.
+  try {
+    const u = new SpeechSynthesisUtterance(t.text);
+    u.lang = languageBcp47(lang);
+    u.rate = 1.0;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  } catch { /* voice is a bonus */ }
+}
+
+async function saveTranslatorLibrary() {
+  const { transcript, translations } = state.translator;
+  if (!transcript) { setTranslatorStatus('Nothing to save yet — transcribe first.', 'warn'); return; }
+  const files = [
+    { name: `transcript-${Date.now().toString(36)}.txt`, content: transcript.transcript },
+    ...translations.filter((t) => t.ok).map((t) => ({
+      name: `transcript-${Date.now().toString(36)}-${t.lang}.txt`,
+      content: t.text,
+    })),
+  ];
+  const res = await fetch('/api/library', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ files }),
+  });
+  const data = await res.json();
+  const rows = data.files.map((f) => `<li>${escapeHtml(f.name)} — ${f.status === 'box' ? 'Box file ID <code>' + escapeHtml(f.fileId) + '</code>' : escapeHtml(f.fileId)}</li>`).join('');
+  const el = $('translator-library-result');
+  el.className = 'parsed-preview';
+  el.innerHTML = `<h4>Box library</h4><div>${escapeHtml(data.label)}</div><ul>${rows}</ul>`;
+}
+
+async function saveTranslatorArchive() {
+  const { transcript } = state.translator;
+  if (!transcript) { setTranslatorStatus('Nothing to save yet — transcribe first.', 'warn'); return; }
+  const res = await fetch('/api/archive/embed', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: transcript.transcript, metadata: { title: state.translator.audioName || 'episode' } }),
+  });
+  const data = await res.json();
+  const el = $('translator-archive-results');
+  el.className = 'parsed-preview';
+  el.innerHTML = `<h4>Episode memory</h4><div>${data.status === 'live' ? '<span class="badge badge-live">live</span> ' : '<span class="badge badge-fallback">fallback</span> '}${escapeHtml(data.label)}</div>`;
+}
+
+async function searchTranslatorArchive() {
+  const query = $('translator-archive-query').value.trim();
+  if (!query) return;
+  const el = $('translator-archive-results');
+  el.className = 'parsed-preview';
+  el.innerHTML = '<h4>Ask the archive</h4><div>Searching…</div>';
+  const res = await fetch('/api/archive/search', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query }),
+  });
+  const data = await res.json();
+  const rows = (data.matches || []).map((m) => `<li><strong>${escapeHtml(m.title)}</strong> — ${escapeHtml(m.text)}</li>`).join('');
+  el.innerHTML = `<h4>Ask the archive</h4><div>${data.status === 'live' ? '<span class="badge badge-live">live</span> ' : '<span class="badge badge-fallback">fallback</span> '}${escapeHtml(data.label)}</div>${rows ? `<ul>${rows}</ul>` : '<p class="muted">No matches.</p>'}`;
+}
+
+/* ------------------------------------------------------------------ */
+/* LIVE interpreting mode                                              */
+/* ------------------------------------------------------------------ */
+
+async function startLiveInterpreting() {
+  const lang = $('translator-live-lang').value;
+  if (state.mode !== 'server') {
+    setTranslatorStatus('Live interpreting needs the Sprite server. Open it on the live Sprite.', 'err');
+    return;
+  }
+  if (!navigator.mediaDevices?.getUserMedia) {
+    setTranslatorStatus('Live interpreting needs microphone access.', 'err');
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    state.live.stream = stream;
+    const recorder = new MediaRecorder(stream);
+    state.live.recorder = recorder;
+    state.live.chunks = [];
+    recorder.ondataavailable = (e) => {
+      if (e.data.size) state.live.chunks.push(e.data);
+    };
+    recorder.onstop = () => {
+      stream.getTracks().forEach((t) => t.stop());
+      state.live.recorder = null;
+      $('btn-translator-live-start').disabled = false;
+      $('btn-translator-live-stop').disabled = true;
+    };
+    recorder.start();
+    state.live.active = true;
+    $('btn-translator-live-start').disabled = true;
+    $('btn-translator-live-stop').disabled = false;
+    $('translator-live-transcript').innerHTML = '';
+    $('translator-live-translation').innerHTML = '';
+    setTranslatorStatus('<span class="recording-dot"></span>Live interpreting on — recording and translating. Stop to finish.', 'warn');
+
+    // Chunked upload: every few seconds, post the accumulated audio to the
+    // server, transcribe the chunk, translate each finished sentence, and
+    // speak it. The latency label is honest: it is chunked, seconds behind.
+    const CHUNK_MS = 4000;
+    let sinceLastUpload = 0;
+    const timer = setInterval(async () => {
+      if (!state.live.active || !state.live.chunks.length) return;
+      const blob = new Blob(state.live.chunks, { type: 'audio/webm' });
+      state.live.chunks = [];
+      sinceLastUpload += CHUNK_MS;
+      try {
+        const res = await fetch('/api/transcribe-chunk', { method: 'POST', body: blob });
+        const data = await res.json();
+        if (!data.ok) {
+          setTranslatorStatus(`<span class="recording-dot"></span>Live: ${escapeHtml(data.label || 'chunk transcription failed')}`, 'err');
+          return;
+        }
+        // Append the chunk transcript to the live transcript.
+        const chunkEl = $('translator-live-transcript');
+        const ts = formatTs(Math.round(sinceLastUpload / 1000));
+        chunkEl.insertAdjacentHTML('beforeend', `<div><span class="ts">${ts}</span>${escapeHtml(data.transcript)}</div>`);
+        chunkEl.scrollTop = chunkEl.scrollHeight;
+
+        // Translate each finished sentence immediately.
+        const sentences = splitSentences(data.transcript);
+        for (const s of sentences) {
+          const tr = await fetch('/api/translate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: s.text, targetLangs: [lang], sourceLang: 'en' }),
+          });
+          const tdata = await tr.json();
+          const t = tdata.translations?.[0];
+          const tEl = $('translator-live-translation');
+          if (t && t.ok) {
+            tEl.insertAdjacentHTML('beforeend', `<div><span class="ts">${ts}</span>${escapeHtml(t.text)}</div>`);
+            tEl.scrollTop = tEl.scrollHeight;
+            speakTranslationLive(t.text, lang);
+          }
+        }
+      } catch (err) {
+        setTranslatorStatus(`Live chunk failed: ${escapeHtml(err.message)}`, 'err');
+      }
+    }, 500);
+    state.live.timer = timer;
+  } catch (err) {
+    setTranslatorStatus(`Could not start live interpreting: ${escapeHtml(err.message)}`, 'err');
+  }
+}
+
+function speakTranslationLive(text, lang) {
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = languageBcp47(lang);
+    u.rate = 1.0;
+    speechSynthesis.speak(u);
+  } catch { /* voice is a bonus */ }
+}
+
+async function stopLiveInterpreting() {
+  if (state.live.timer) clearInterval(state.live.timer);
+  if (state.live.recorder && state.live.recorder.state !== 'inactive') state.live.recorder.stop();
+  state.live.active = false;
+  setTranslatorStatus('<strong>Live interpreting stopped.</strong> The panel labels the latency honestly — chunked, seconds behind the speaker.', 'ok');
 }
 
 function switchMode(mode) {

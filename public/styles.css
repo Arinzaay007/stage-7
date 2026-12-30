@@ -347,6 +347,97 @@ input[type="text"]:focus, select:focus, textarea:focus { outline: 1px solid var(
 footer { border-top: 1px solid var(--line); padding: 22px 24px 34px; text-align: center; color: var(--text-dim); font-size: 13px; }
 footer a { color: var(--amber); }
 
+/* ---------------- THE TRANSLATOR ---------------- */
+.translator-panel { border-color: var(--amber-dim); }
+
+.lang-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lang-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 14px;
+  background: var(--bg-panel-2);
+  color: var(--text-dim);
+  font-size: 13px;
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.15s ease, color 0.15s ease;
+}
+.lang-chip input { accent-color: var(--amber); }
+.lang-chip:has(input:checked) {
+  border-color: var(--amber);
+  color: var(--amber-bright);
+  background: rgba(245, 166, 35, 0.1);
+}
+
+.transcript-box {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 1.6;
+  min-height: 44px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.transcript-box .ts {
+  font-family: ui-monospace, Menlo, monospace;
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-right: 8px;
+}
+.transcript-box .empty { color: var(--text-dim); font-style: italic; }
+.live-scroll { max-height: 260px; overflow-y: auto; }
+
+.translations { display: flex; flex-direction: column; gap: 10px; }
+.translation-card {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--bg-panel-2);
+}
+.translation-card .tc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.translation-card .tc-lang { font-weight: 700; color: var(--amber-bright); font-size: 14px; }
+.translation-card .tc-text { font-size: 14px; white-space: pre-wrap; word-break: break-word; }
+
+.live-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 8px;
+}
+@media (max-width: 700px) {
+  .live-grid { grid-template-columns: 1fr; }
+}
+
+.recording-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--red);
+  animation: rec-pulse 1.2s ease-in-out infinite;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+@keyframes rec-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
 /* ---------------- responsive ---------------- */
 @media (max-width: 860px) {
   .hero { grid-template-columns: 1fr; }
