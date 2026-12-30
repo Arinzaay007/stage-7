@@ -188,10 +188,21 @@ function switchTMode(mode) {
   });
   $('translator-upload-panel').classList.toggle('hidden', mode !== 'upload');
   $('translator-live-panel').classList.toggle('hidden', mode !== 'live');
+  // Clear the status of the panel we just left so stale messages never linger.
+  if (mode === 'live') setTranslatorStatus('');
+  if (mode === 'upload') setLiveStatus('');
 }
 
 function setTranslatorStatus(html, kind = '') {
   const el = $('translator-status');
+  el.innerHTML = html;
+  el.className = 'parsed-preview' + (kind === 'err' ? ' err' : kind === 'warn' ? ' warn' : '');
+}
+
+// Live-mode feedback goes to the visible live panel, not the upload panel's
+// status element (which is hidden while live mode is active).
+function setLiveStatus(html, kind = '') {
+  const el = $('translator-live-status');
   el.innerHTML = html;
   el.className = 'parsed-preview' + (kind === 'err' ? ' err' : kind === 'warn' ? ' warn' : '');
 }
@@ -382,11 +393,11 @@ async function searchTranslatorArchive() {
 async function startLiveInterpreting() {
   const lang = $('translator-live-lang').value;
   if (state.mode !== 'server') {
-    setTranslatorStatus('Live interpreting needs the Sprite server. Open it on the live Sprite.', 'err');
+    setLiveStatus('Live interpreting needs the Sprite server. Open it on the live Sprite.', 'err');
     return;
   }
   if (!navigator.mediaDevices?.getUserMedia) {
-    setTranslatorStatus('Live interpreting needs microphone access.', 'err');
+    setLiveStatus('Live interpreting needs microphone access.', 'err');
     return;
   }
   try {
@@ -410,7 +421,7 @@ async function startLiveInterpreting() {
     $('btn-translator-live-stop').disabled = false;
     $('translator-live-transcript').innerHTML = '';
     $('translator-live-translation').innerHTML = '';
-    setTranslatorStatus('<span class="recording-dot"></span>Live interpreting on — recording and translating. Stop to finish.', 'warn');
+    setLiveStatus('<span class="recording-dot"></span>Live interpreting on — recording and translating. Stop to finish.', 'warn');
 
     // Chunked upload: every few seconds, post the accumulated audio to the
     // server, transcribe the chunk, translate each finished sentence, and
@@ -426,7 +437,7 @@ async function startLiveInterpreting() {
         const res = await fetch('/api/transcribe-chunk', { method: 'POST', body: blob });
         const data = await res.json();
         if (!data.ok) {
-          setTranslatorStatus(`<span class="recording-dot"></span>Live: ${escapeHtml(data.label || 'chunk transcription failed')}`, 'err');
+          setLiveStatus(`<span class="recording-dot"></span>Live: ${escapeHtml(data.label || 'chunk transcription failed')}`, 'err');
           return;
         }
         const fullTranscript = (data.transcript || '').trim(); const newTranscript = fullTranscript.startsWith(lastTranscript) ? fullTranscript.slice(lastTranscript.length).trim() : fullTranscript; if (!newTranscript) return; lastTranscript = fullTranscript; // Append only the new transcript suffix to the live transcript.
@@ -453,12 +464,12 @@ async function startLiveInterpreting() {
           }
         }
       } catch (err) {
-        setTranslatorStatus(`Live chunk failed: ${escapeHtml(err.message)}`, 'err');
+        setLiveStatus(`Live chunk failed: ${escapeHtml(err.message)}`, 'err');
       }
     }, 4000);
     state.live.timer = timer;
   } catch (err) {
-    setTranslatorStatus(`Could not start live interpreting: ${escapeHtml(err.message)}`, 'err');
+    setLiveStatus(`Could not start live interpreting: ${escapeHtml(err.message)}`, 'err');
   }
 }
 
@@ -475,7 +486,7 @@ async function stopLiveInterpreting() {
   if (state.live.timer) clearInterval(state.live.timer);
   if (state.live.recorder && state.live.recorder.state !== 'inactive') state.live.recorder.stop();
   state.live.active = false;
-  setTranslatorStatus('<strong>Live interpreting stopped.</strong> The panel labels the latency honestly — chunked, seconds behind the speaker.', 'ok');
+  setLiveStatus('<strong>Live interpreting stopped.</strong> The panel labels the latency honestly — chunked, seconds behind the speaker.', 'ok');
 }
 
 function switchMode(mode) {
