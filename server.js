@@ -13,6 +13,8 @@ import { fileURLToPath } from 'node:url';
 import { discoverGateways, callGateway, CONNECTOR_JOBS } from './public/engine/gateways.js';
 import { runSwarm, seedScorecard } from './public/engine/swarm.js';
 import { gradePrediction, summarizeScorecard } from './public/engine/grader.js';
+import { translatorAgent, translateToLangs, buildLiveInterpretation } from './public/engine/translator.js';
+import { parseTranscript } from './public/engine/translate.js';
 import { createFileStore } from './src/fileStore.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -335,7 +337,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-        if (p === '/api/speak' && req.method === 'POST') {
+    if (p === '/api/speak' && req.method === 'POST') {
       const body = await readJsonBody(req);
       const text = String(body?.text || '').slice(0, 300);
       if (!text || !gateways.deepgram?.live || !gateways.deepgram.url) return sendJson(res, 200, { ok: false });
@@ -349,6 +351,246 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'audio/mpeg', 'Content-Length': audio.length });
       return res.end(audio);
     }
+
+    // ---- THE TRANSLATOR: transcribe a finished recording --------------
+    if (p === '/api/transcribe' && req.method === 'POST') {
+      const audio = await readBody(req, 25_000_000);
+      if (!gateways.deepgram?.live) {
+        sendJson(res, 200, {
+          ok: false,
+          status: 'offline',
+          label: `Deepgram gateway offline (${gateways.deepgram?.reason || 'not configured'}) — transcription needs the gateway, nothing is invented`,
+        });
+        return;
+      }
+      const res2 = await callGateway(gateways.deepgram, '/deepgram/transcribe', {
+        method: 'POST',
+        body: audio,
+        raw: true,
+        headers: { 'Content-Type': req.headers['content-type'] || 'audio/webm' },
+      });
+      if (res2.ok) {
+        const parsed = parseTranscript(res2.data);
+        sendJson(res, 200, { ok: true, status: 'live', transcript: parsed.transcript, segments: parsed.segments, words: parsed.words });
+      } else {
+        sendJson(res, 200, { ok: false, status: 'error', label: res2.error || 'Deepgram gateway call failed' });
+      }
+      return;
+    }
+
+    // ---- THE TRANSLATOR: translate text into listener languages -------
+    if (p === '/api/translate' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const text = String(body?.text || '');
+      const targetLangs = Array.isArray(body?.targetLangs) ? body.targetLangs.filter(Boolean) : [];
+      const sourceLang = String(body?.sourceLang || 'en');
+      if (!text || !targetLangs.length) {
+        sendJson(res, 200, { ok: false, status: 'error', label: 'text and at least one target language are required' });
+        return;
+      }
+      const out = await translateToLangs(text, targetLangs, sourceLang);
+      sendJson(res, 200, {
+        ok: out.ok,
+        source: out.source,
+        translations: out.translations,
+        label: out.source === 'live'
+          ? 'MyMemory answered — live translations'
+          : 'MyMemory fallback — translations unavailable, none invented',
+      });
+      return;
+    }
+
+    // ---- LIVE interpreting mode: transcribe one audio chunk ----------
+    if (p === '/api/transcribe-chunk' && req.method === 'POST') {
+      const audio = await readBody(req, 25_000_000);
+      if (!gateways.deepgram?.live) {
+        sendJson(res, 200, {
+          ok: false,
+          status: 'offline',
+          label: `Deepgram gateway offline (${gateways.deepgram?.reason || 'not configured'}) — live interpreting needs the gateway`,
+        });
+        return;
+      }
+      const res2 = await callGateway(gateways.deepgram, '/deepgram/transcribe', {
+        method: 'POST',
+        body: audio,
+        raw: true,
+        headers: { 'Content-Type': req.headers['content-type'] || 'audio/webm' },
+      });
+      if (res2.ok) {
+        const parsed = parseTranscript(res2.data);
+        sendJson(res, 200, { ok: true, status: 'live', transcript: parsed.transcript, segments: parsed.segments });
+      } else {
+        sendJson(res, 200, { ok: false, status: 'error', label: res2.error || 'Deepgram gateway call failed' });
+      }
+      return;
+    }
+
+    // ---- Pinecone episode memory: embed a transcript -----------------
+    if (p === '/api/archive/embed' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const text = String(body?.text || '');
+      const meta = body?.metadata || {};
+      if (!text) { sendJson(res, 200, { ok: false, status: 'error', label: 'text is required' }); return; }
+      if (!gateways.pinecone?.live) {
+        // Keep a local copy anyway — the archive search fallback reads it when
+        // the Pinecone gateway is offline.
+        store.saveEpisode({
+          title: meta.title || 'episode',
+          text,
+          type: 'episode',
+          metadata: meta,
+          savedAt: new Date().toISOString(),
+        });
+        sendJson(res, 200, {
+          ok: false,
+          status: 'offline',
+          label: `Pinecone gateway offline (${gateways.pinecone?.reason || 'not configured'}) — episode saved locally on the Sprite`,
+        });
+        return;
+      }
+      const headers = { 'X-Pinecone-API-Version': '2025-04' };
+      const index = String(body?.index || process.env.STAGE7_PINECONE_INDEX || 'creator-archive');
+      const embed = await callGateway(gateways.pinecone, '/embed', {
+        method: 'POST',
+        headers,
+        body: { model: 'multilingual-e5-large', parameters: { input_type: 'passage' }, inputs: [{ text }] },
+      });
+      const vectors = embed.data?.data || embed.data?.embeddings || [];
+      const values = vectors[0]?.values || vectors[0]?.embedding;
+      if (!embed.ok || !values) {
+        sendJson(res, 200, { ok: false, status: 'error', label: embed.error || 'Pinecone embedding failed' });
+        return;
+      }
+      const up = await callGateway(gateways.pinecone, `/indexes/${index}/vectors/upsert`, {
+        method: 'POST',
+        headers,
+        body: {
+          namespace: 'default',
+          vectors: [{
+            id: `episode-${Date.now().toString(36)}`,
+            values,
+            metadata: { type: 'episode', ...meta },
+          }],
+        },
+      });
+      // Always keep a local copy too — the archive search fallback reads it
+      // when the Pinecone gateway is offline.
+      store.saveEpisode({
+        title: meta.title || 'episode',
+        text,
+        type: 'episode',
+        metadata: meta,
+        savedAt: new Date().toISOString(),
+      });
+      sendJson(res, 200, {
+        ok: up.ok,
+        status: up.ok ? 'live' : 'error',
+        label: up.ok ? 'Transcript embedded into the archive (Pinecone live)' : (up.error || 'Pinecone upsert failed'),
+        fileId: up.ok ? 'pinecone:episode' : null,
+      });
+      return;
+    }
+
+    // ---- Pinecone episode memory: ask the archive -------------------
+    if (p === '/api/archive/search' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const query = String(body?.query || '');
+      if (!query) { sendJson(res, 200, { ok: false, status: 'error', label: 'query is required' }); return; }
+      if (!gateways.pinecone?.live) {
+        // Honest fallback: local keyword search over episodes saved on disk.
+        const episodes = store.getEpisodes ? store.getEpisodes() : [];
+        const matches = episodes
+          .map((e) => ({ ...e, score: e.text.toLowerCase().includes(query.toLowerCase()) ? 1 : 0 }))
+          .filter((m) => m.score > 0)
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 5);
+        sendJson(res, 200, {
+          ok: matches.length > 0,
+          status: 'fallback',
+          label: `Pinecone gateway offline (${gateways.pinecone?.reason || 'not configured'}) — local keyword search over saved episodes`,
+          matches,
+        });
+        return;
+      }
+      const headers = { 'X-Pinecone-API-Version': '2025-04' };
+      const index = String(body?.index || process.env.STAGE7_PINECONE_INDEX || 'creator-archive');
+      const embed = await callGateway(gateways.pinecone, '/embed', {
+        method: 'POST',
+        headers,
+        body: { model: 'multilingual-e5-large', parameters: { input_type: 'query' }, inputs: [{ text: query }] },
+      });
+      const vectors = embed.data?.data || embed.data?.embeddings || [];
+      const values = vectors[0]?.values || vectors[0]?.embedding;
+      if (!embed.ok || !values) {
+        sendJson(res, 200, { ok: false, status: 'error', label: embed.error || 'Pinecone embedding failed' });
+        return;
+      }
+      const res2 = await callGateway(gateways.pinecone, `/indexes/${index}/query`, {
+        method: 'POST',
+        headers,
+        body: { vector: values, topK: 5, namespace: 'default', includeMetadata: true },
+      });
+      if (res2.ok) {
+        const matches = (res2.data?.matches || []).map((m) => ({
+          title: m.metadata?.title || 'episode moment',
+          text: m.metadata?.text || m.metadata?.snippet || '',
+          type: m.metadata?.type || 'episode',
+          score: m.score ?? null,
+        }));
+        sendJson(res, 200, { ok: true, status: 'live', label: 'Asked the archive by meaning (Pinecone live)', matches });
+      } else {
+        sendJson(res, 200, { ok: false, status: 'error', label: res2.error || 'Pinecone query failed' });
+      }
+      return;
+    }
+
+    // ---- Box library: save the transcript + each language version ----
+    if (p === '/api/library' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const files = Array.isArray(body?.files) ? body.files : [];
+      if (!files.length) { sendJson(res, 200, { ok: false, status: 'error', label: 'files are required' }); return; }
+      if (gateways.box?.live) {
+        const saved = [];
+        for (const f of files) {
+          try {
+            const form = new FormData();
+            form.append('attributes', JSON.stringify({ name: f.name, parent: { id: '0' } }));
+            form.append('file', new Blob([f.content], { type: 'text/plain' }));
+            const r = await fetch(gateways.box.url + '/upload/files/content', { method: 'POST', body: form });
+            const data = await r.json().catch(() => null);
+            if (r.ok && data?.entries?.[0]?.id) {
+              saved.push({ name: f.name, fileId: data.entries[0].id, status: 'box' });
+            } else {
+              saved.push({ name: f.name, fileId: null, status: 'error' });
+            }
+          } catch {
+            saved.push({ name: f.name, fileId: null, status: 'error' });
+          }
+        }
+        const allOk = saved.every((s) => s.status === 'box');
+        sendJson(res, 200, {
+          ok: allOk,
+          status: allOk ? 'box' : 'error',
+          label: allOk ? 'Saved to Box (connector live)' : 'Some Box uploads failed — see file statuses',
+          files: saved,
+        });
+        return;
+      }
+      // Honest fallback: local files on the Sprite, labelled.
+      const saved = files.map((f) => {
+        const file = store.saveExport(f.name, f.content);
+        return { name: f.name, fileId: `local:${path.basename(file)}`, status: 'local-export' };
+      });
+      sendJson(res, 200, {
+        ok: true,
+        status: 'local-export',
+        label: `Box gateway offline (${gateways.box?.reason || 'not configured'}) — saved as local files on the Sprite`,
+        files: saved,
+      });
+      return;
+    }
+
     if (p === '/api/voice' && req.method === 'POST') {
       const audio = await readBody(req, 20_000_000);
       if (!gateways.deepgram?.live) {

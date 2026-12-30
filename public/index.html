@@ -22,17 +22,20 @@
     <!-- ============================ HERO ============================ -->
     <section class="hero">
       <div class="hero-text">
-        <p class="kicker">Fly.io Hack-mas 2026 · a personal agent swarm on a Sprite</p>
-        <h1>The producer who knows your channel<br />better than you do.</h1>
+        <p class="kicker">Fly.io Hack-mas 2026 · a personal agent crew on a Sprite</p>
+        <h1>Your podcast.<br />Every language.<br />Your voice.</h1>
         <p class="hero-why" id="builder-why">
           I run faceless channels alone — researching topics, writing scripts, picking titles and
           guessing what will perform, every few days, by myself. STAGE 7 is the producer I never
-          had: a swarm that remembers everything my channel made, what viewers asked for, and what
-          actually performed, then stamps the next move with proof.
+          had: a crew that remembers everything my channel made, what viewers asked for, and what
+          actually performed, then stamps the next move with proof. And now the headline act: THE
+          TRANSLATOR — one finished recording, transcribed, translated, and spoken back in the
+          listener's language. One recording, every audience on Earth.
         </p>
         <div class="hero-actions">
-          <button id="btn-preset" class="btn btn-primary btn-lg">▶ Judges, start here — “What's my next video?”</button>
-          <button id="btn-live" class="btn btn-ghost btn-lg">Switch to Live mode</button>
+          <button id="btn-translator" class="btn btn-primary btn-lg">▶ THE TRANSLATOR — try it now</button>
+          <button id="btn-preset" class="btn btn-ghost btn-lg">▶ Judges, start here — “What's my next video?”</button>
+          <button id="btn-live" class="btn btn-ghost">Switch to Live mode</button>
         </div>
         <div class="connector-badges" id="connector-badges" aria-label="Connector status"></div>
         <p class="preset-note" id="preset-note">
@@ -73,6 +76,94 @@
           <path d="M150 240 l6 12 l14 2 l-11 9 l3 14 l-12 -8 l-12 8 l3 -14 l-11 -9 l14 -2 z" fill="#f5e3c3" stroke="#b3401f" stroke-width="2" />
         </svg>
         <p class="sweater-caption">the producer, in the sweater he'd worn to a Hack-mas party</p>
+      </div>
+    </section>
+
+    <!-- ============================ THE TRANSLATOR ============================ -->
+    <section class="panel translator-panel" id="translator">
+      <h2>THE TRANSLATOR</h2>
+      <p class="muted">
+        One finished recording, transcribed, translated, and spoken back in the listener's language.
+        Upload an MP3, WAV, or M4A — or record in your browser. Every step is labelled:
+        <span class="badge badge-live">live</span> when a connector answered,
+        <span class="badge badge-fallback">fallback</span> when it did not. Nothing is ever faked.
+      </p>
+
+      <div class="mode-tabs" role="tablist">
+        <button class="tab active" data-tmode="upload" role="tab" aria-selected="true">Upload &amp; translate</button>
+        <button class="tab" data-tmode="live" role="tab" aria-selected="false">Live interpreting</button>
+      </div>
+
+      <div id="translator-upload-panel" class="mode-panel">
+        <p class="muted">Upload your finished audio, or record one in your browser. The server transcribes it through the Deepgram gateway.</p>
+        <div class="row-actions">
+          <input id="translator-file" type="file" accept="audio/*,.mp3,.wav,.m4a,.webm,.ogg" />
+          <button id="btn-translator-record" class="btn btn-ghost">🎙 Record in browser</button>
+        </div>
+        <div id="translator-status" class="parsed-preview"></div>
+
+        <label class="field">
+          <span>Translate into (pick one or more)</span>
+          <div id="translator-langs" class="lang-grid"></div>
+        </label>
+
+        <div class="row-actions">
+          <button id="btn-translator-run" class="btn btn-primary btn-lg" disabled>▶ Transcribe → translate → speak</button>
+        </div>
+
+        <div id="translator-transcript" class="transcript-box"></div>
+        <div id="translator-translations" class="translations"></div>
+
+        <div class="row-actions">
+          <button id="btn-translator-save-library" class="btn">📦 Save to Box library</button>
+          <button id="btn-translator-save-archive" class="btn">🧠 Save to episode memory</button>
+        </div>
+        <div id="translator-library-result" class="parsed-preview"></div>
+
+        <label class="field">
+          <span>Ask the archive (find an episode moment by meaning — any language)</span>
+          <div class="row-actions">
+            <input id="translator-archive-query" type="text" placeholder="e.g. when did I talk about budget automation?" />
+            <button id="btn-translator-archive-search" class="btn">Search</button>
+          </div>
+        </label>
+        <div id="translator-archive-results" class="parsed-preview"></div>
+      </div>
+
+      <div id="translator-live-panel" class="mode-panel hidden">
+        <p class="muted">
+          Live interpreting: record while you speak, and each finished sentence is transcribed,
+          translated, and spoken in the listener's language seconds behind you. Chunked upload is an
+          honest fallback — the label shows exactly how far behind it runs.
+        </p>
+        <label class="field">
+          <span>Listener language</span>
+          <select id="translator-live-lang">
+            <option value="es">Spanish</option>
+            <option value="fr">French</option>
+            <option value="pt">Portuguese</option>
+            <option value="de">German</option>
+            <option value="yo">Yoruba</option>
+            <option value="ha">Hausa</option>
+            <option value="ar">Arabic</option>
+            <option value="hi">Hindi</option>
+          </select>
+        </label>
+        <div class="row-actions">
+          <button id="btn-translator-live-start" class="btn btn-primary btn-lg">▶ Start live interpreting</button>
+          <button id="btn-translator-live-stop" class="btn btn-ghost" disabled>Stop</button>
+        </div>
+        <div id="translator-live-status" class="parsed-preview"></div>
+        <div class="live-grid">
+          <div>
+            <h4 style="color:var(--amber)">Live transcript</h4>
+            <div id="translator-live-transcript" class="transcript-box live-scroll"></div>
+          </div>
+          <div>
+            <h4 style="color:var(--amber)">Live translation</h4>
+            <div id="translator-live-translation" class="transcript-box live-scroll"></div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -176,6 +267,26 @@
 
     <!-- ============================ STORY ============================ -->
     <section class="panel story">
+      <h2>The crew</h2>
+      <p class="muted">
+        THE TRANSLATOR leads. Below it, the seven-agent producer crew runs the loop you keep doing
+        alone — research → decision → production pack → publish → grade → memory. Each agent writes a
+        trace to shared memory as it works, and the control room shows them live.
+      </p>
+      <table class="doc-table">
+        <thead><tr><th>Stage name</th><th>Job</th></tr></thead>
+        <tbody>
+          <tr><td>THE TRANSLATOR</td><td>The headline act: transcribe a finished recording, translate it, and speak it back in the listener's language. One recording, every audience on Earth.</td></tr>
+          <tr><td>THE SCOUT</td><td>Live niche research (Tavily), every claim quoted with a source link</td></tr>
+          <tr><td>THE MEMORY</td><td>Archive search (Pinecone hybrid), episode memory, traces</td></tr>
+          <tr><td>THE CROWD</td><td>Demand themes from comments, with counts and verbatim quotes</td></tr>
+          <tr><td>THE SCOREKEEPER</td><td>Performance patterns from the numbers you provide</td></tr>
+          <tr><td>THE JUDGE</td><td>Deterministic scoring code — AI never stamps; code stamps MAKE / KILL / NO VERDICT</td></tr>
+          <tr><td>THE PACK MAKER</td><td>Builds the production pack for the chosen medium</td></tr>
+          <tr><td>THE VOICE</td><td>Grades the prediction against reality and writes the lesson to memory</td></tr>
+        </tbody>
+      </table>
+
       <h2>Why this needs a Sprite</h2>
       <table class="doc-table">
         <thead><tr><th>Sprite feature</th><th>What it does for the producer</th></tr></thead>
@@ -188,12 +299,13 @@
 
       <h2>Connectors — where the judges see each one work</h2>
       <table class="doc-table">
-        <thead><tr><th>Connector</th><th>Job in the swarm</th><th>Where you see it</th></tr></thead>
+        <thead><tr><th>Connector</th><th>Job in the crew</th><th>Where you see it</th></tr></thead>
         <tbody>
-          <tr><td>Tavily</td><td>Researcher: live niche research, every claim quoted with a source link</td><td>Research quotes on the proof card; Researcher trace</td></tr>
-          <tr><td>Pinecone</td><td>Archivist + shared swarm memory: hybrid archive search, traces, embeddings</td><td>Archive matches on the proof card; Archivist trace</td></tr>
-          <tr><td>Box</td><td>Creator files: read archives, write packs and proof cards back</td><td>Save-the-pack panel and exports</td></tr>
-          <tr><td>Deepgram</td><td>Voice in the loop: read verdicts aloud, transcribe creator audio</td><td>Voice controls on the grader card</td></tr>
+          <tr><td>Deepgram</td><td>THE TRANSLATOR: transcribe the finished recording (and live interpreting chunks); Aura speech where the model fits</td><td>THE TRANSLATOR panel transcript + live stream; voice controls</td></tr>
+          <tr><td>MyMemory</td><td>THE TRANSLATOR: translate the transcript into the listener's language — 8 languages, keyless public API</td><td>Translation cards in THE TRANSLATOR panel</td></tr>
+          <tr><td>Tavily</td><td>THE SCOUT: live niche research, every claim quoted with a source link</td><td>Research quotes on the proof card; Scout trace</td></tr>
+          <tr><td>Pinecone</td><td>THE MEMORY: archive search, episode memory, embeddings — meaning-based, any language</td><td>Archive matches; episode memory; ask-the-archive search</td></tr>
+          <tr><td>Box</td><td>Creator files: read archives, write the transcript and each language version back</td><td>Box library save — file IDs shown as proof</td></tr>
         </tbody>
       </table>
       <p class="muted">
@@ -207,8 +319,10 @@
       <h2>Honest limits</h2>
       <ul class="limits">
         <li>The demo preset's archive, comments and research are <strong>fictional seed data</strong>, clearly labelled everywhere they appear.</li>
-        <li>Live mode only knows what you provide: past titles with your numbers and your comments. No platform APIs are called unless a connector proves otherwise.</li>
-        <li>Performance analysis works on the numbers you give it — it does not read YouTube, Spotify or Nielsen directly.</li>
+        <li>A transcript is never invented: without a live Deepgram gateway, THE TRANSLATOR says so and shows nothing. Same for translations — without a reachable translation service, no text appears as if it were translated.</li>
+        <li>Live interpreting is chunked: each sentence lands seconds behind the speaker, and the panel labels exactly how far behind it runs. It is not magic real-time — it is honest, labelled latency.</li>
+        <li>Translation quality depends on the free MyMemory service. Complex or long passages may be chunked; the panel labels the source of every translation.</li>
+        <li>The producer crew only knows what you provide: past titles with your numbers and your comments. No platform APIs are called unless a connector proves otherwise.</li>
         <li>Predictions are scored, not guaranteed. The Grader exists precisely because calls can miss.</li>
         <li>Quotes must match their sources word-for-word. Break a quote and the Judge flips the stamp to NO VERDICT — it never guesses.</li>
       </ul>
